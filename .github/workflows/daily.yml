@@ -1,0 +1,108 @@
+name: daily
+
+# 매일 10:00 KST 자동 발송 — 노트북 OFF 여도 동작.
+#
+# 필수 secrets:
+#   DATA_GO_KR_KEY            공공데이터포털 인증키
+#   KAKAO_REST_API_KEY        카카오 REST API 키
+#   KAKAO_CLIENT_SECRET       카카오 Client Secret (활성 상태이면 필수)
+#   KAKAO_TOKENS_B64          data/kakao-tokens.json 의 base64 인코딩
+#   CONFIG_YAML               config.yaml 의 raw 본문
+# 선택 secrets:
+#   GH_PAT_SECRETS_WRITE      Fine-grained PAT (Repository secrets: Read and write)
+#                             — 카카오 refresh_token 회전 시 KAKAO_TOKENS_B64 자동 갱신용.
+#                             미설정 시 회전 감지만 하고 경고만 남김 (수동 재업로드 필요).
+
+on:
+  schedule:
+    # GitHub cron 은 UTC. KST = UTC+9 → 10:00 KST = 01:00 UTC.
+    # 정확도 ±10분 (GitHub 부하 시 지연 가능).
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - run: npm ci
+
+      # seen.json 캐시 복원. key 가 unique 하므로 항상 신규 저장 +
+      # restore-keys 로 직전 run 의 캐시 가져옴. 캐시 손실 시에도
+      # 코드는 빈 Set 으로 fallback (중복 알림 1회 발생 가능, 치명적 X).
+      - name: Restore seen cache
+        uses: actions/cache@v4
+        with:
+          path: data/seen.json
+          key: myhouse-seen-${{ github.run_id }}
+          restore-keys: |
+            myhouse-seen-
+
+      - name: Materialize secrets to files
+        env:
+          KAKAO_TOKENS_B64: ${{ secrets.KAKAO_TOKENS_B64 }}
+          CONFIG_YAML: ${{ secrets.CONFIG_YAML }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KAKAO_TOKENS_B64:-}" ]; then
+            echo "::error::KAKAO_TOKENS_B64 secret 가 비어 있습니다. scripts/setup-github-secrets.sh 를 먼저 실행하세요."
+            exit 1
+          fi
+          if [ -z "${CONFIG_YAML:-}" ]; then
+            echo "::error::CONFIG_YAML secret 가 비어 있습니다."
+            exit 1
+          fi
+          mkdir -p data
+          printf '%s' "$KAKAO_TOKENS_B64" | base64 -d > data/kakao-tokens.json
+          printf '%s' "$CONFIG_YAML" > config.yaml
+          # 토큰 회전 감지용 사전 해시
+          sha256sum data/kakao-tokens.json | awk '{print $1}' > /tmp/kakao-tokens.sha256.before
+
+      - name: Run daily
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+          NODE_ENV: production
+          LOG_LEVEL: info
+        run: npm run dev
+
+      # 카카오 토큰 회전 감지 → secret 자동 갱신.
+      # always() 로 run 실패 시에도 토큰만 갱신됐으면 secret 동기화.
+      - name: Rotate KAKAO_TOKENS_B64 secret if changed
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT_SECRETS_WRITE }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ ! -f data/kakao-tokens.json ]; then
+            echo "data/kakao-tokens.json 부재 — skip"
+            exit 0
+          fi
+          AFTER=$(sha256sum data/kakao-tokens.json | awk '{print $1}')
+          BEFORE=$(cat /tmp/kakao-tokens.sha256.before 2>/dev/null || echo "")
+          if [ "$AFTER" = "$BEFORE" ]; then
+            echo "Kakao 토큰 변동 없음 — secret 갱신 불필요"
+            exit 0
+          fi
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::warning::GH_PAT_SECRETS_WRITE 미설정 — KAKAO_TOKENS_B64 자동 갱신 건너뜀. 다음 run 부터 토큰 mismatch 가능. 수동 재업로드 필요."
+            exit 0
+          fi
+          echo "Kakao 토큰 회전 감지 → KAKAO_TOKENS_B64 secret 갱신"
+          base64 -w0 data/kakao-tokens.json | gh secret set KAKAO_TOKENS_B64 -R "$REPO"

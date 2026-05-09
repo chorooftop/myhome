@@ -1,0 +1,36 @@
+{
+  "name": "myhouse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "내 조건에 맞는 주택 청약 공고를 매일 10시에 텔레그램으로 알려주는 봇",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts --once",
+    "start": "tsx src/index.ts",
+    "daily": "tsx src/runDaily.ts",
+    "kakao:auth": "tsx scripts/kakao-auth.ts",
+    "probe:openapi": "tsx scripts/probe-openapi.ts",
+    "inspect:match": "tsx scripts/inspect-match.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "node-cron": "^3.0.3",
+    "pino": "^9.4.0",
+    "pino-pretty": "^11.2.2",
+    "yaml": "^2.5.1",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "@types/node-cron": "^3.0.11",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  }
+}

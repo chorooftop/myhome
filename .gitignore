@@ -1,0 +1,32 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+
+# 개인정보 포함 — 절대 커밋 금지
+config.yaml
+
+# 런타임 상태 — 토큰·캐시·dedupe (모두 절대 커밋 금지)
+data/seen.json
+data/geocode-cache.json
+data/kakao-tokens.json
+
+# probe 결과 (선택적으로 커밋)
+notes/openapi-*-sample.json
+
+# 에디터
+.vscode/
+.idea/
+.DS_Store
+
+# 로그
+*.log
+
+# Claude Code / OMC 작업 메모 (커밋 X)
+.omc/
+.claude/
+
+# 인계 문서 — 개인 식별정보 포함이라 로컬에만 보관 (다음 세션 인계용)
+HANDOFF.md
+PLAN.md

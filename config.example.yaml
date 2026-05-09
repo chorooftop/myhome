@@ -1,0 +1,63 @@
+# config.example.yaml
+# 본 파일은 템플릿. 실제 사용 시 `config.yaml` 로 복사 후 값을 채우세요.
+# `config.yaml` 은 .gitignore 에 추가합니다 (개인정보 포함).
+
+user:
+  name: "your_name"
+  birth_date: "YYYY-MM-DD"             # 예: "1996-04-04"
+  household_size: 1
+  marital_status: "single"             # single | engaged | married_under_7y | married
+  has_owned_house: false
+  current_residence:
+    province: "서울특별시"
+    district: "강동구"
+    dong: "천호동"
+    moved_in_at: "YYYY-MM-DD"          # 거주기간 산정용
+
+# 알림 받고 싶은 자격 유형 (다중)
+eligibility:
+  - "생애최초_특별공급"
+  - "청년_특별공급"
+  - "청년_매입임대"
+  - "일반공급_가점제"
+  - "일반공급_추첨제"
+
+# 알림 받고 싶은 공급 유형 (다중)
+supply_types:
+  - "공공분양"
+  - "공공임대_국민"
+  - "공공임대_영구"
+  - "공공임대_행복주택"
+  - "매입임대_청년"
+  - "매입임대_신혼"
+  - "전세임대_청년"
+  - "전세임대_신혼"
+
+region:
+  # 거리 계산 기준점 (지오코딩으로 lat/lng 자동 채움 — 캐시: data/geocode-cache.json)
+  anchor:
+    address: "서울특별시 ○○구 ○○동"
+    lat: null
+    lng: null
+
+  # 위→아래 우선순위. 매칭되는 첫 항목의 인덱스로 priority 부여,
+  # 동일 priority 내에서는 anchor 로부터의 거리(km) 오름차순 정렬.
+  preferred:
+    - "서울특별시 ○○구"
+    - "경기도 ○○시"
+    # ...
+    - "서울특별시"                      # 폴백: 위에 안 잡힌 서울 자치구 전체
+
+  max_distance_km: 30                  # 안전 outer bound — 이 밖은 알림 안 함
+
+filters:
+  min_area_m2: 0
+  max_area_m2: 999
+  exclude_keywords: []                 # 공고 제목 포함 시 제외
+  include_keywords: []                 # 우선 강조
+
+notification:
+  channel: "kakao"                     # 카카오톡 "나에게 보내기"
+  schedule_cron: "0 10 * * *"          # 매일 10:00 KST
+  timezone: "Asia/Seoul"
+  remind_before_days: [3, 1]
